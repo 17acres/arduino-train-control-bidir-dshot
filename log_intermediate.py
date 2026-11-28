@@ -46,6 +46,8 @@ def main(from_file:str):
 
 
 def parse_line(line: bytes,wh: TextIOWrapper, dataFormat: list):
+    #This will get very upset if the data contains a byte that happens to contain the byte value of ',', but this will be silently thrown away sometimes
+    # TODO: parse as fixed-length not comma-delimited (although the commas are still fine for framing)
     splitted = line.split(b',')[:-1]
     if len(splitted) !=len(dataFormat) or max([len(chunk) for chunk in splitted])>4: #more than 4 bytes per
         if max([len(chunk) for chunk in splitted])>4:
