@@ -22,6 +22,8 @@
 
 #define portPinRxLed PB0
 
+#define SERIAL_DECIMATE 50 //every n loops
+
 void setup()
 {
     Serial.begin(115200);
@@ -95,6 +97,7 @@ void loop()
     uint16_t filtered_rpm = 0;
     uint16_t voltage = 0;
     ControlLogStruct logStruct = {0, 0, 0, 0, 0, 0};
+    static uint8_t loopsSinceLastSerial = 0;
 
     uint16_t throttle = 0;
     bool is_fwd = false;
@@ -186,6 +189,8 @@ void loop()
     }
     crc_ok = doDshotTransaction(throttle, is_fwd, &commutation_period); /* will not write to commutation_period if crc is faulty */
     SET_BIT(PORTC, portPinMainLoop);
+    // don't want to change performance with/without print by doing this before the dshot transaction
+
     #define Timestamp ((((uint32_t)halfmicros_overflows) << 16) + current_halfmicros)
     uint8_t dataPacket[] = {
         DUMP_U32(Timestamp, 0.0000005), // name for advantagescope
@@ -204,8 +209,12 @@ void loop()
         DUMP_S32(logStruct.i_term, 1),
         DUMP_S32(logStruct.pid_rq, 1),
         0, 0, 0, 0, 0};
-    Serial.write(dataPacket, sizeof(dataPacket));
-    // don't want to change performance with/without print by doing this before the dshot transaction
+    if(loopsSinceLastSerial == SERIAL_DECIMATE)
+    {
+        Serial.write(dataPacket, sizeof(dataPacket));
+        loopsSinceLastSerial = 0;
+    }
+    loopsSinceLastSerial ++;
 
     last_halfmicros = current_halfmicros;
     CLR_BIT(PORTC, portPinMainLoop);
