@@ -12,8 +12,8 @@ uint16_t filter_rpm(uint16_t rpm);
 #define Vff_MAX_ADJ_RATIO 0.5 // Max adjustment of Vff, ratio, give or take one loop of adjustment
 
 #define P_COEFF_SHIFT 14
-#define Kp 1 // throttle counts per rpm error
-#define Kp_Low 0.4
+#define Kp 0.5 // throttle counts per rpm error
+#define Kp_Low 0.2
 #define Kp_LOW_RPM RPM_2_RAW(2000)
 #define Kp_LOW_BP RPM_2_RAW(5000)
 
