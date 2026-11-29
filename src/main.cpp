@@ -11,6 +11,7 @@
 #define SECOND_BYTE(var) ((uint8_t)((var >> 8) & 0xFF))
 #define LOWER_BYTE(var) ((uint8_t)(var & 0xFF))
 #define DUMP_U16(var, res) SECOND_BYTE(var), LOWER_BYTE(var), ','
+#define DUMP_S16(var, res) DUMP_U16(var,res)
 #define DUMP_U32(var, res) FOURTH_BYTE(var), THIRD_BYTE(var), SECOND_BYTE(var), LOWER_BYTE(var), ','
 #define DUMP_S32(var, res) DUMP_U32(var,res)
 #define DUMP_U8(var, res) (var), ','
@@ -96,7 +97,7 @@ void loop()
     uint16_t unfilt_rpm = 0;
     uint16_t filtered_rpm = 0;
     uint16_t voltage = 0;
-    ControlLogStruct logStruct = {0, 0, 0, 0, 0, 0, 0};
+    ControlLogStruct logStruct = {0, 0, 0, 0, 0, 0, 0, 0};
     static uint8_t loopsSinceLastSerial = 0;
 
     uint16_t throttle = 0;
@@ -168,7 +169,7 @@ void loop()
 
         if (man_direction)
         {
-            throttle = RAW_2_RPM(filt_rpm_rq >> 4);
+            throttle = RAW_2_RPM(filt_rpm_rq >> 3);
             is_fwd = thr_direction;
             run_flash_pattern(HZ_TO_OVERFLOWS(1),halfmicros_overflows);
         }
@@ -205,8 +206,9 @@ void loop()
         DUMP_U16(throttle, 1),
         DUMP_S32(logStruct.error, 0.25),
         DUMP_S32(logStruct.iacc, 0.002),
+        DUMP_S16(logStruct.dynamic_Vff, 0.00012207031), //Vff_COEFF_SHIFT-RPM_SHIFT
         DUMP_S32(logStruct.vff_term, 1),
-        DUMP_U16(logStruct.scheduled_kp, 0.00024414062), //RPM_2_RAW(P_COEFF_SHIFT)
+        DUMP_S16(logStruct.scheduled_kp, 0.00024414062), //P_COEFF_SHIFT-RPM_SHIFT
         DUMP_S32(logStruct.p_term, 1),
         DUMP_S32(logStruct.i_term, 1),
         DUMP_S32(logStruct.pid_rq, 1),

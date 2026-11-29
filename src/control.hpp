@@ -3,6 +3,7 @@
 typedef struct{
     int32_t error;
     int32_t iacc;
+    int16_t dynamic_Vff;
     int32_t vff_term;
     int16_t scheduled_kp;
     int32_t p_term;

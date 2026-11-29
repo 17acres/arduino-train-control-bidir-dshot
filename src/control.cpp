@@ -6,8 +6,10 @@ uint16_t filter_rpm(uint16_t rpm);
 
 // to maximize resolution, want to shift left as much as possible before converting to int so that coeff * shift is 15 bits or less
 
-#define VFF_COEFF_SHIFT 15 // max of about 16 for p of 1 (16-log2(Vff))
+#define Vff_COEFF_SHIFT 15 // max of about 16 for p of 1 (16-log2(Vff))
 #define Vff 0.08            // throttle counts per rpm
+#define Vff_ADJ_PER_LOOP 1 //Number of counts to adjust Vff per loop (if one, will take 2^(Vff_COEFF_SHIFT-RPM_SHIFT) to adjust by 1)
+#define Vff_MAX_ADJ_RATIO 0.5 // Max adjustment of Vff, ratio, give or take one loop of adjustment
 
 #define P_COEFF_SHIFT 14
 #define Kp 1.4 // throttle counts per rpm error
@@ -16,9 +18,9 @@ uint16_t filter_rpm(uint16_t rpm);
 #define Kp_LOW_BP RPM_2_RAW(5000)
 
 #define I_COEFF_SHIFT 20 // max of like 22 for i of 1 (because of extra scaling for loop time)
-#define Ki 0.6           // throttle counts per rpm*second of iacc
+#define Ki 0.8           // throttle counts per rpm*second of iacc
 
-#define Vff_int FLOAT_2_INT16(Vff, VFF_COEFF_SHIFT - RPM_SHIFT)
+#define Vff_int FLOAT_2_INT16(Vff, Vff_COEFF_SHIFT - RPM_SHIFT)
 #define Kp_int FLOAT_2_INT16(Kp, P_COEFF_SHIFT - RPM_SHIFT)
 #define Kp_Low_int FLOAT_2_INT16(Kp_Low, P_COEFF_SHIFT - RPM_SHIFT)
 #define Ki_int FLOAT_2_INT16(Ki *main_loop_halfmicros / 2000000, I_COEFF_SHIFT)
@@ -31,6 +33,7 @@ void run_control(uint16_t filtered_rpm, uint16_t speed_tgt, bool dir_tgt, uint16
     static int32_t iacc; // LSB of 1 rpm*loop
     uint16_t throttle;
     int16_t scheduled_Kp;
+    static int16_t dynamic_Vff = Vff_int;
 
     if (filtered_rpm == 0) // clipped to 0 at low speeds
     {
@@ -60,6 +63,27 @@ void run_control(uint16_t filtered_rpm, uint16_t speed_tgt, bool dir_tgt, uint16
         iacc += RAW_2_RPM(error);//convert lsb
     }
 
+    //Adjust Vff to minimize I
+    if(abs(error) < RPM_2_RAW(500) && speed_tgt > RPM_2_RAW(500))
+    {
+        constexpr int16_t max_adjust = Vff_MAX_ADJ_RATIO * Vff_int;
+        if(iacc>0)
+        {
+            if(dynamic_Vff<Vff_int+max_adjust)
+            {
+                dynamic_Vff+=Vff_ADJ_PER_LOOP;
+            }
+        }
+        else
+        {
+            if(dynamic_Vff>Vff_int-max_adjust)
+            {
+                dynamic_Vff-=Vff_ADJ_PER_LOOP;
+            }
+        }
+    }
+
+
     //Gain-schedule Kp to prevent instability at low speeds
     if(filtered_rpm<Kp_LOW_RPM)
     {
@@ -78,7 +102,7 @@ void run_control(uint16_t filtered_rpm, uint16_t speed_tgt, bool dir_tgt, uint16
     }
 
 
-    int32_t vff_term = ((int32_t)speed_tgt * Vff_int) >> VFF_COEFF_SHIFT;
+    int32_t vff_term = ((int32_t)speed_tgt * dynamic_Vff) >> Vff_COEFF_SHIFT;
     int32_t p_term = (error * scheduled_Kp) >> P_COEFF_SHIFT;
     int32_t i_term = (iacc * Ki_int) >> I_COEFF_SHIFT;
     int32_t pid_rq = vff_term + p_term + i_term;
@@ -105,6 +129,7 @@ void run_control(uint16_t filtered_rpm, uint16_t speed_tgt, bool dir_tgt, uint16
 
     logStruct->error = error;
     logStruct->iacc = iacc;
+    logStruct->dynamic_Vff = dynamic_Vff;
     logStruct->vff_term = vff_term;
     logStruct->scheduled_kp = scheduled_Kp;
     logStruct->p_term = p_term;
