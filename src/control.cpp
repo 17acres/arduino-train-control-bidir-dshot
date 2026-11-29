@@ -8,11 +8,11 @@ uint16_t filter_rpm(uint16_t rpm);
 
 #define Vff_COEFF_SHIFT 15 // max of about 16 for p of 1 (16-log2(Vff))
 #define Vff 0.08            // throttle counts per rpm
-#define Vff_ADJ_PER_LOOP 1 //Number of counts to adjust Vff per loop (if one, will take 2^(Vff_COEFF_SHIFT-RPM_SHIFT) to adjust by 1)
+#define LOOPS_PER_Vff_ADJ 50 //Number of loops per vff adjust (if one, will take 2^(Vff_COEFF_SHIFT-RPM_SHIFT) to adjust by 1)
 #define Vff_MAX_ADJ_RATIO 0.5 // Max adjustment of Vff, ratio, give or take one loop of adjustment
 
 #define P_COEFF_SHIFT 14
-#define Kp 1.4 // throttle counts per rpm error
+#define Kp 1 // throttle counts per rpm error
 #define Kp_Low 0.4
 #define Kp_LOW_RPM RPM_2_RAW(2000)
 #define Kp_LOW_BP RPM_2_RAW(5000)
@@ -67,20 +67,26 @@ void run_control(uint16_t filtered_rpm, uint16_t speed_tgt, bool dir_tgt, uint16
     if(abs(error) < RPM_2_RAW(500) && speed_tgt > RPM_2_RAW(500))
     {
         constexpr int16_t max_adjust = Vff_MAX_ADJ_RATIO * Vff_int;
-        if(iacc>0)
+        static uint8_t loops_since_last_adjust = 0;
+        if(loops_since_last_adjust == LOOPS_PER_Vff_ADJ)
         {
-            if(dynamic_Vff<Vff_int+max_adjust)
+            loops_since_last_adjust = 0;
+            if(iacc>0)
             {
-                dynamic_Vff+=Vff_ADJ_PER_LOOP;
+                if(dynamic_Vff<Vff_int+max_adjust)
+                {
+                    dynamic_Vff++;
+                }
+            }
+            else
+            {
+                if(dynamic_Vff>Vff_int-max_adjust)
+                {
+                    dynamic_Vff--;
+                }
             }
         }
-        else
-        {
-            if(dynamic_Vff>Vff_int-max_adjust)
-            {
-                dynamic_Vff-=Vff_ADJ_PER_LOOP;
-            }
-        }
+        loops_since_last_adjust++;
     }
 
 

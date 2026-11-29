@@ -135,19 +135,28 @@ void loop()
 
     if (init_loop_ctr < INIT_LOOPS)
     {
-        Serial.println("Init Delay");
+        if(loopsSinceLastSerial == SERIAL_DECIMATE)
+        {
+            Serial.println("Init Delay");
+        }
         throttle = THROTTLE_MOTOR_STOP;
         CLR_BIT(PORTB,portPinRxLed); //solid on
     }
     else if (esc_missing_ctr >= ESC_TIMEOUT_LOOPS)
     {
-        Serial.println("ESC Missing Timeout");
+        if(loopsSinceLastSerial == SERIAL_DECIMATE)
+        {
+            Serial.println("ESC Missing Timeout");
+        }
         run_flash_pattern(1,halfmicros_overflows);
         throttle = THROTTLE_MOTOR_STOP;
     }
     else if (checkRcMissing())
     {
-        Serial.println("R/C Signal Missing Timeout");
+        if(loopsSinceLastSerial == SERIAL_DECIMATE)
+        {
+            Serial.println("R/C Signal Missing Timeout");
+        }
         throttle = THROTTLE_MOTOR_STOP;
         run_flash_pattern(HZ_TO_OVERFLOWS(5),halfmicros_overflows);
     }
@@ -162,14 +171,14 @@ void loop()
 
         getThrottle(&thr_req, &thr_direction);
         thr_direction = !thr_direction; //invert direction
-        filt_rpm_rq += (int16_t)((int32_t)RPM_2_RAW(thr_req << 3) - filt_rpm_rq) >> 5; //50% stick corresponds to 500 thr_req correspones to 500<<3 RPM
+        filt_rpm_rq += (int16_t)((int32_t)RPM_2_RAW(thr_req << 4) - filt_rpm_rq) >> 6; //50% stick corresponds to 500 thr_req correspones to 500<<3 RPM
         getManSw(&man_magnitude, &man_direction);
         voltage = readVoltage();
         CLR_BIT(PORTC, portPinMainLoop);
 
         if (man_direction)
         {
-            throttle = RAW_2_RPM(filt_rpm_rq >> 3);
+            throttle = RAW_2_RPM(filt_rpm_rq >> 4);
             is_fwd = thr_direction;
             run_flash_pattern(HZ_TO_OVERFLOWS(1),halfmicros_overflows);
         }
