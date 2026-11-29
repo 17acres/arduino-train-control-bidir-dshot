@@ -96,7 +96,7 @@ void loop()
     uint16_t unfilt_rpm = 0;
     uint16_t filtered_rpm = 0;
     uint16_t voltage = 0;
-    ControlLogStruct logStruct = {0, 0, 0, 0, 0, 0};
+    ControlLogStruct logStruct = {0, 0, 0, 0, 0, 0, 0};
     static uint8_t loopsSinceLastSerial = 0;
 
     uint16_t throttle = 0;
@@ -161,7 +161,7 @@ void loop()
 
         getThrottle(&thr_req, &thr_direction);
         thr_direction = !thr_direction; //invert direction
-        filt_rpm_rq += (int16_t)((int32_t)RPM_2_RAW(thr_req << 4) - filt_rpm_rq) >> 4;
+        filt_rpm_rq += (int16_t)((int32_t)RPM_2_RAW(thr_req << 3) - filt_rpm_rq) >> 5; //50% stick corresponds to 500 thr_req correspones to 500<<3 RPM
         getManSw(&man_magnitude, &man_direction);
         voltage = readVoltage();
         CLR_BIT(PORTC, portPinMainLoop);
@@ -183,7 +183,7 @@ void loop()
                 //TODO: maybe actually transmit Stop not 48 (minimum speed forward?) but that might cause active braking?
                 filt_rpm_rq_4control = 0;
             }
-            run_control(filtered_rpm, filt_rpm_rq, thr_direction, &throttle, &is_fwd, &logStruct);
+            run_control(filtered_rpm, filt_rpm_rq_4control, thr_direction, &throttle, &is_fwd, &logStruct);
             run_flash_pattern(HZ_TO_OVERFLOWS(0.5),halfmicros_overflows);
         }
         throttle = voltage_comp(throttle, voltage);
@@ -206,6 +206,7 @@ void loop()
         DUMP_S32(logStruct.error, 0.25),
         DUMP_S32(logStruct.iacc, 0.002),
         DUMP_S32(logStruct.vff_term, 1),
+        DUMP_U16(logStruct.scheduled_kp, 0.00024414062), //RPM_2_RAW(P_COEFF_SHIFT)
         DUMP_S32(logStruct.p_term, 1),
         DUMP_S32(logStruct.i_term, 1),
         DUMP_S32(logStruct.pid_rq, 1),

@@ -4,6 +4,7 @@ typedef struct{
     int32_t error;
     int32_t iacc;
     int32_t vff_term;
+    int16_t scheduled_kp;
     int32_t p_term;
     int32_t i_term;
     int32_t pid_rq;

@@ -51,7 +51,7 @@ def parse_line(line: bytes,wh: TextIOWrapper, dataFormat: list):
     splitted = line.split(b',')[:-1]
     if len(splitted) !=len(dataFormat) or max([len(chunk) for chunk in splitted])>4: #more than 4 bytes per
         if max([len(chunk) for chunk in splitted])>4:
-            print(splitted[0].split(b'\r')[0].decode(errors='backslashreplace'))
+            print("Framing Error:"+splitted[0].split(b'\r')[0].decode(errors='backslashreplace'))
         return
     printvalues = [str(int.from_bytes(bytes,signed=dataFormat[index][0])*dataFormat[index][2]) for index, bytes in enumerate(splitted)]
     print(",".join(printvalues),file=wh)
